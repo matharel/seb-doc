@@ -9,8 +9,38 @@
   "warning" ":information_source:"
 }}
 
+{{- end -}}
+
+{{- if eq .Type "alert" -}}
+  {{- $labels := dict
+    "note" "Note"
+    "tip" "Conseil"
+    "important" "Important"
+    "warning" "Attention"
+    "caution" "Prudence"
+  -}}
+
+  <aside class="admonition admonition--{{ .AlertType }}" role="{{ if or (eq .AlertType "warning") (eq .AlertType "caution") }}alert{{ else }}note{{ end }}">
+    <p class="admonition__title">
+      {{- with .AlertTitle -}}
+        {{ . }}
+      {{- else -}}
+        {{ index $labels .AlertType | default (title .AlertType) }}
+      {{- end -}}
+    </p>
+
+    {{ .Text }}
+  </aside>
+{{- else -}}
+  <blockquote>
+    {{ .Text }}
+  </blockquote>
+{{- end -}}
+
+{{/* OLD
+
 {{ if eq .Type "alert" }}
-  <blockquote class="alert alert-{{ .AlertType }}">
+  <blockquote class="alert {{ .AlertType }}">
     <p class="alert-heading">
       {{ transform.Emojify (index $emojis .AlertType) }}
       {{ with .AlertTitle }}
@@ -27,3 +57,5 @@
   </blockquote>
 {{ end }}
 {{ end }}
+
+*/}}

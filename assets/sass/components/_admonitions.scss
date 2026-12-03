@@ -1,66 +1,87 @@
-// -----------------------------------------------------------------------------
-// This file contains all styles related to the admonitions.
-// -----------------------------------------------------------------------------
+$admonition-background: #f7efe1;
+$admonition-border: #e4cfa8;
+$admonition-text: #3f3427;
+$admonition-muted-text: #6f6254;
 
-@use "sass:color";
+$admonition-title-background: #fffaf0;
 
-@mixin admonition($color, $unicode-icon, $size, $content) {
-  display: flex;
-  align-items: center;
-  padding: 2em;
-  margin-left: 0;
-  margin-right: 0;
-  border-radius: 5px;
-  > * {
-    flex: 1; // pour que l'élément (p ou blockquote) prenne toute la largeur
-    padding: 2em;
-    border-left: solid 6px $color;
-    background: color.adjust(gray, $lightness: 48%);
-    border-radius: 5px;
-    box-shadow: 7px 7px 1em hsl(0,10%, 95.24%);
-    &::before {
-      content: $content;
-      text-decoration: underline;
-      display: block;
-      font-size: 1.8em;
-      color: $color;
-      margin: 0;
-      padding: 0;
-      position: relative;
-      bottom: 1em;
+$admonition-note-accent: #6f7f5a;
+$admonition-tip-accent: #496b4f;
+$admonition-important-accent: #7a6542;
+$admonition-warning-accent: #9a6a36;
+$admonition-caution-accent: #8a4f3d;
+
+.admonition {
+  --admonition-accent: #{$admonition-note-accent};
+
+  margin-block: 1.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid $admonition-border;
+  border-left: 0.35rem solid var(--admonition-accent);
+  border-radius: 0.75rem;
+
+  background: $admonition-background;
+  color: $admonition-text;
+
+  font-size: 0.98rem;
+  line-height: 1.55;
+
+  &--note {
+    --admonition-accent: #{$admonition-note-accent};
+  }
+
+  &--tip {
+    --admonition-accent: #{$admonition-tip-accent};
+  }
+
+  &--important {
+    --admonition-accent: #{$admonition-important-accent};
+  }
+
+  &--warning {
+    --admonition-accent: #{$admonition-warning-accent};
+  }
+
+  &--caution {
+    --admonition-accent: #{$admonition-caution-accent};
+  }
+
+  &__title {
+    display: inline-block;
+
+    margin: 0 0 0.55rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid $admonition-border;
+    border-radius: 999px;
+
+    background: $admonition-title-background;
+    color: $admonition-text;
+
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  p,
+  ul,
+  ol {
+    &:last-child {
+      margin-bottom: 0;
     }
   }
-  &::before {
-    flex: 1 0 auto; // interdit de shrinker et largeur minimum
-    max-width: 1.6em;
-    content: $unicode-icon;
-    font-size: $size;
-    color: $color;
-    text-align: center;
-    padding-right: .6em;
-    text-shadow: 7px 7px 0.3em hsl(0,10%,8.33%);
+
+  p {
+    margin-block: 0 0.75rem;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.25rem;
+    margin-block: 0.75rem;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.18em;
   }
 }
-
-// Now the blockquotes use Unicode characters instead of FA icons:
-
-blockquote.attention {
-  @include admonition(hsl(350,50%,50%), "⚠", 3em, "Attention"); // Warning sign U+26A0
-}
-
-blockquote.propositions {
-  @include admonition(hsl(300,50%,50%), "👉", 3em, "Propositions"); // Pointing hand U+1F449
-}
-
-blockquote.points-forts {
-  @include admonition(hsl(160,50%,50%), "🤝", 3em, "Points forts"); // Handshake U+1F91D
-}
-
-blockquote.points-faibles {
-  @include admonition(hsl(20,50%,50%), "✖", 3em, "Points faibles"); // Heavy Multiplication X U+2716
-}
-
-blockquote.idee {
-  @include admonition(hsl(55,100%,40%), "💡", 3em, "Idée"); // Light bulb U+1F4A1
-}
-

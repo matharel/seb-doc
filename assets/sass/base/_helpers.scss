@@ -84,3 +84,28 @@
 table.headers {
   @extend .header-row, .header-col;
 }
+
+@media print {
+  .page-break {
+    // border-top: 5px solid red !important;
+    // height: 10px !important;
+    display: block !important;
+
+    break-before: page !important;
+    page-break-before: always !important;
+
+    height: 1px;
+    margin: 0;
+    padding: 0;
+  }
+  .page-break-after {
+    break-after: page;
+  }
+  h1, h2, h3 {
+    break-after: avoid;
+  }
+
+  pre, blockquote, table, figure {
+    break-inside: avoid;
+  }
+}

@@ -1,0 +1,131 @@
+/* 
+ * Summer offer
+*/
+
+$offer-background: #f7efe1;
+$offer-border: #e4cfa8;
+$offer-text: #3f3427;
+$offer-muted-text: #6f6254;
+$offer-badge-background: #fffaf0;
+$offer-badge-border: #ead8b8;
+$offer-link-background: #496b4f;
+$offer-link-text: #fffaf0;
+$offer-link-background-hover: #3d5c43;
+
+.summer-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+
+  flex: 0 0 100%;
+  grid-column: 1 / -1;
+  clear: both;
+
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid $offer-border;
+
+  background: $offer-background;
+  color: $offer-text;
+
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1.35;
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  p {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  small {
+    color: $offer-muted-text;
+    font-size: 0.85em;
+  }
+
+  ul {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding: 0.35rem 0.65rem;
+    border: 1px solid $offer-badge-border;
+    border-radius: 999px;
+
+    background: $offer-badge-background;
+    white-space: nowrap;
+  }
+
+  nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+
+    flex-basis: 100%;
+  }
+
+  a {
+    display: inline-block;
+
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+
+    background: $offer-link-background;
+    color: $offer-link-text;
+
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      background: $offer-link-background-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 3px;
+    }
+  }
+
+  @media (max-width: 42rem) {
+    align-items: stretch;
+    flex-direction: column;
+
+    p {
+      gap: 0.25rem;
+    }
+
+    ul,
+    nav {
+      align-items: center;
+      flex-direction: column;
+    }
+
+    li,
+    a {
+      width: fit-content;
+      margin-inline: auto;
+    }
+  }
+}

@@ -3,7 +3,15 @@
 
 	{{ if .Site.Params.contentTreeHomePage }}
       <nav role="navigation" aria-label="Site content tree">
-		{{ partial "content-tree.html" . }}
+		{{/* {{ partial "content-tree.html" . }} */}}
+
+
+
+    {{ partial "content-tree.html" (dict
+          "context" (.Site.GetPage "/")
+          "variant" "list"
+          "currentPage" .) }}
+
       </nav>
 	{{ end }}
 {{ end }}
