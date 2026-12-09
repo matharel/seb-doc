@@ -1,0 +1,241 @@
+from pathlib import Path
+import argparse
+import hashlib
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import time
+import sys
+
+ROOT = Path.cwd()
+SCRIPT_DIR = Path(__file__).resolve().parent
+CONTENT = ROOT / "content"
+OUTPUT = ROOT / "assets/music"
+CACHE = ROOT / ".cache/lilypond"
+SNIPPET = SCRIPT_DIR / "snippet.ily"
+REVISION = ROOT / "data/lilypond_revision.json"
+
+FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def blocks(path):
+    fence = None
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if fence is None:
+            match = FENCE.fullmatch(line)
+            if match:
+                fence, info = match.groups()
+                if fence[0] == "`" and "`" in info:
+                    fence = None
+                    continue
+                start = number
+                lines = []
+        elif re.fullmatch(rf"{fence[0]}{{{len(fence)},}}[ \t]*", line):
+            info = info.strip()
+            if info == "lily" or info.startswith(("lily ", "lily\t")):
+                yield start, info[4:].strip(), "\n".join(lines).strip()
+            fence = None
+        else:
+            lines.append(line)
+    if fence is not None and (info.strip() == "lily" or info.strip().startswith(("lily ", "lily\t"))):
+        raise ValueError(f"{path.relative_to(ROOT)}:{start}: bloc lily non fermé")
+
+
+def attributes(raw):
+    if not raw:
+        return {}
+    if not (raw.startswith("{") and raw.endswith("}")):
+        raise ValueError("attributs attendus entre accolades")
+    lexer = shlex.shlex(raw[1:-1], posix=True)
+    lexer.whitespace += ","
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    attrs = {}
+    for item in lexer:
+        key, sep, value = item.partition("=")
+        if not sep or key not in {"caption", "source", "zoom", "mode"} or key in attrs:
+            raise ValueError(f"attribut invalide : {item}")
+        attrs[key] = value
+    if attrs.get("mode", "snippet") not in {"snippet", "full"}:
+        raise ValueError("mode attendu : snippet ou full")
+    if attrs.get("source", "false") not in {"true", "false"}:
+        raise ValueError("source attendu : true ou false")
+    if "zoom" in attrs:
+        zoom = attrs["zoom"]
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", zoom) or not 0 < float(zoom) <= 10:
+            raise ValueError("zoom attendu : nombre positif <= 10")
+    return attrs
+
+
+def compile_svg(code, mode, target):
+    music = code
+    if mode == "snippet":
+        music = '\\score {\n  \\new Staff \\relative c\'\' {\n' + code + '\n  }\n  \\layout {}\n}\n'
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "score.ly").write_text(
+            '\\version "2.26.0"\n\\include "snippet.ily"\n\n' + music + '\n',
+            encoding="utf-8",
+        )
+        subprocess.run([
+            "lilypond", "-I", str(SCRIPT_DIR), "--svg", "-dcrop",
+            "-dno-print-pages", "-dno-point-and-click", "score.ly",
+        ], cwd=tmp, check=True)
+        pending = target.with_suffix(".tmp")
+        shutil.copyfile(tmp / "score.cropped.svg", pending)
+        pending.replace(target)
+
+
+def clean_unused(seen):
+    # Only remove files recorded in our cache, never unrelated SVG files.
+    removed = 0
+    for stamp in CACHE.iterdir() if CACHE.is_dir() else ():
+        if not stamp.is_file() or not re.fullmatch(r"[0-9a-f]{64}", stamp.name):
+            continue
+        if stamp.name not in seen:
+            (OUTPUT / f"{stamp.name}.svg").unlink(missing_ok=True)
+            stamp.unlink()
+            removed += 1
+    print(f"LilyPond : {removed} partition(s) obsolète(s) supprimée(s)")
+
+def notify_hugo():
+    REVISION.parent.mkdir(parents=True, exist_ok=True)
+    REVISION.write_text(
+        f'{{"revision": {time.time_ns()}}}\n',
+        encoding="utf-8",
+    )
+
+def build(force=False, clean=False):
+    jobs = []
+    for md in sorted(CONTENT.rglob("*.md")):
+        for line, raw, code in blocks(md):
+            location = f"{md.relative_to(ROOT)}:{line}"
+            try:
+                attrs = attributes(raw)
+            except ValueError as error:
+                raise SystemExit(f"{location}: {error}") from None
+            jobs.append((location, attrs.get("mode", "snippet"), code))
+    if not jobs:
+        print("LilyPond : aucun bloc")
+        if clean:
+            clean_unused(set())
+        return
+
+    config = SNIPPET.read_bytes()
+    includes = [
+        str(path.relative_to(SCRIPT_DIR)).encode("utf-8") + b"\0" + path.read_bytes()
+        for path in sorted(SCRIPT_DIR.rglob("*.ily")) if path != SNIPPET
+    ]
+    version = subprocess.check_output(["lilypond", "--version"])
+    environment = digest(b"\0".join([
+        Path(__file__).read_bytes(), config, version, *includes,
+    ]))
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    seen = set()
+    compiled = reused = 0
+
+    for location, mode, code in jobs:
+        key = digest(f"{mode}\n{code}".encode("utf-8"))
+        if key in seen:
+            continue
+        seen.add(key)
+        target = OUTPUT / f"{key}.svg"
+        stamp = CACHE / key
+        cacheable = r"\include" not in code and b"\\include" not in config
+        if (not force and cacheable and target.is_file()
+                and stamp.is_file() and stamp.read_text() == environment):
+            reused += 1
+            continue
+        print(f"Compilation : {location} [{mode}]", flush=True)
+        try:
+            compile_svg(code, mode, target)
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise SystemExit(f"{location}: échec LilyPond ({error})") from None
+        stamp.write_text(environment)
+        compiled += 1
+
+    if compiled or not REVISION.exists():
+        notify_hugo()
+
+    print(f"LilyPond : {compiled} compilé(s), {reused} en cache")
+    if clean:
+        clean_unused(seen)
+
+
+def snapshot():
+    # Watch inputs only, not generated SVGs or the cache.
+    state = {}
+    for path in (*CONTENT.rglob("*.md"), *SCRIPT_DIR.rglob("*.ily")):
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            continue
+        state[path] = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+    return state
+
+
+def serve(hugo_args):
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    command = [sys.executable, str(Path(__file__).resolve())]
+
+    def refresh():
+        result = subprocess.run(command, cwd=ROOT)
+        if result.returncode:
+            print("LilyPond : compilation en erreur, en attente d'une modification.",
+                  file=sys.stderr, flush=True)
+
+    # Capture the state BEFORE compilation so edits during it are not lost.
+    state = snapshot()
+    refresh()
+    server = subprocess.Popen(["hugo", "server", "--disableFastRender", *hugo_args], cwd=ROOT)
+    try:
+        while server.poll() is None:
+            time.sleep(0.5)
+            current = snapshot()
+            if current != state:
+                state = current
+                refresh()
+        return server.returncode
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        if server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--force", action="store_true", help="Recompiler toutes les partitions")
+    parser.add_argument("--clean", action="store_true", help="Compiler puis supprimer les SVG obsolètes")
+    parser.add_argument("--serve", nargs=argparse.REMAINDER, help="Lancer Hugo et surveiller les sources")
+    args = parser.parse_args()
+    if not CONTENT.is_dir():
+        parser.error("Lancer le script depuis la racine du site (content/ absent)")
+    if args.serve is not None:
+        if args.force or args.clean:
+            parser.error("--serve ne se combine pas avec --force ou --clean")
+        return serve(args.serve)
+    build(force=args.force, clean=args.clean)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"LilyPond : {error}") from None

@@ -1,0 +1,45 @@
+{{- $revision := hugo.Data.lilypond_revision.revision -}}
+
+{{- $code := strings.TrimSpace .Inner -}}
+{{- $mode := .Attributes.mode | default "snippet" -}}
+{{- $caption := .Attributes.caption -}}
+{{- $zoom := .Attributes.zoom -}}
+{{- $source := eq (printf "%v" .Attributes.source) "true" -}}
+
+{{- $hash := sha256 (printf "%s\n%s" $mode $code) -}}
+{{- $path := printf "music/%s.svg" $hash -}}
+
+{{- $resource := false -}}
+{{- if fileExists (printf "assets/%s" $path) -}}
+  {{- $resource = resources.Get $path -}}
+{{- end -}}
+
+{{- with $resource }}
+  {{- $svg := . | fingerprint }}
+  <div class="lilypond-block">
+    <figure class="lilypond"
+      {{- with $zoom }} style="--lilypond-zoom: {{ . }};"{{ end }}>
+
+      <img src="{{ $svg.RelPermalink }}"
+           alt="{{ $caption | default "Partition musicale" }}">
+
+      {{- with $caption }}
+        <figcaption>{{ . }}</figcaption>
+      {{- end }}
+    </figure>
+
+    {{- if $source }}
+      <details>
+        <summary>Code source LilyPond</summary>
+        {{ transform.Highlight $code "lilypond" }}
+      </details>
+    {{- end }}
+  </div>
+{{- else }}
+  {{- if hugo.IsServer }}
+    {{- warnf "LilyPond: SVG introuvable à %v" .Position }}
+    <p class="lilypond-error">Partition non compilée.</p>
+  {{- else }}
+    {{- errorf "LilyPond: SVG introuvable à %v" .Position }}
+  {{- end }}
+{{- end }}

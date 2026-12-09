@@ -1,0 +1,51 @@
+.lilypond-block {
+    margin: 1.5rem 0;
+    text-align: left;
+}
+
+figure.lilypond {
+    --lilypond-zoom: 1.5;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+}
+
+figure.lilypond img {
+    display: block;
+    margin: 0;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    zoom: var(--lilypond-zoom);
+
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+figure.lilypond > figcaption {
+    display: block;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    text-align: left;
+
+    font-size: 0.85em;
+    font-weight: normal;
+    font-variant: normal;
+    font-style: italic;
+    color: inherit;
+    opacity: 0.8;
+
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.lilypond-block > details {
+    margin-top: 0.5rem;
+}
+
+.lilypond-block > details > summary {
+    font-size: 0.85em;
+    cursor: pointer;
+}
