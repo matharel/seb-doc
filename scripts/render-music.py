@@ -76,7 +76,7 @@ def attributes(raw):
 def compile_svg(code, mode, target):
     music = code
     if mode == "snippet":
-        music = '\\score {\n  \\new Staff \\relative c\'\' {\n' + code + '\n  }\n  \\layout {}\n}\n'
+        music = '\\score {\n  \\new Staff \\relative c\' {\n' + code + '\n  }\n  \\layout {}\n}\n'
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -85,11 +85,11 @@ def compile_svg(code, mode, target):
             encoding="utf-8",
         )
         subprocess.run([
-            "lilypond", "-I", str(SCRIPT_DIR), "--svg", "-dcrop",
-            "-dno-print-pages", "-dno-point-and-click", "score.ly",
+            "lilypond", "-I", str(SCRIPT_DIR), "--svg",
+            "-dno-point-and-click", "score.ly",
         ], cwd=tmp, check=True)
         pending = target.with_suffix(".tmp")
-        shutil.copyfile(tmp / "score.cropped.svg", pending)
+        shutil.copyfile(tmp / "score.svg", pending)
         pending.replace(target)
 
 
