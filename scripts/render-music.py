@@ -62,8 +62,8 @@ def attributes(raw):
         if not sep or key not in {"caption", "source", "zoom", "mode"} or key in attrs:
             raise ValueError(f"attribut invalide : {item}")
         attrs[key] = value
-    if attrs.get("mode", "snippet") not in {"snippet", "full"}:
-        raise ValueError("mode attendu : snippet ou full")
+    if attrs.get("mode", "snippet") not in {"snippet", "rhythm", "full"}:
+        raise ValueError("mode attendu : snippet, rhythm ou full")
     if attrs.get("source", "false") not in {"true", "false"}:
         raise ValueError("source attendu : true ou false")
     if "zoom" in attrs:
@@ -75,8 +75,12 @@ def attributes(raw):
 
 def compile_svg(code, mode, target):
     music = code
+
     if mode == "snippet":
         music = '\\score {\n  \\new Staff \\relative c\' {\n' + code + '\n  }\n  \\layout {}\n}\n'
+
+    elif mode == "rhythm":
+        music = '\\score {\n  \\new RhythmicStaff {\n' + code + '\n  }\n  \\layout {}\n}\n'
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
