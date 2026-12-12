@@ -5,9 +5,5 @@ export default function initFeature() {
   const root = document.querySelector("[data-feature]");
   if (!root) return;
 
-  try {
-    // feature logic here
-  } catch (e) {
-    console.warn("Feature disabled:", e);
-  }
+  // feature logic here
 }

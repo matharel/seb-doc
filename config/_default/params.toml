@@ -19,6 +19,9 @@ phone = "+33700000000"
 #   toc = true         # Generic flag used by many themes
 #   enableSearch = false
 
+[mediaTypes."audio/flac"]
+suffixes = ["flac"]
+
 #--------------------------------------------------
 # CONTENT TREE
 #--------------------------------------------------

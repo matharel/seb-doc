@@ -6,8 +6,15 @@
 {{- $zoom := .Attributes.zoom -}}
 {{- $source := eq (printf "%v" .Attributes.source) "true" -}}
 
+{{- $loop := eq (printf "%v" .Attributes.loop) "true" -}}
 {{- $hash := sha256 (printf "%s\n%s" $mode $code) -}}
-{{- $path := printf "music/%s.svg" $hash -}}
+{{- $svgHash := $hash -}}
+
+{{- if and $loop (ne $mode "full") -}}
+  {{- $svgHash = sha256 (printf "%s\nloop" $hash) -}}
+{{- end -}}
+
+{{- $path := printf "music/%s.svg" $svgHash -}}
 
 {{- $resource := false -}}
 {{- if fileExists (printf "assets/%s" $path) -}}
@@ -27,6 +34,31 @@
         <figcaption>{{ . }}</figcaption>
       {{- end }}
     </figure>
+
+    {{- if eq (printf "%v" $.Attributes.audio) "true" }}
+      {{- $tempo := $.Attributes.tempo | default 80 -}}
+      {{- $metronome := eq (printf "%v" $.Attributes.metronome) "true" -}}
+      {{- $audioHash := sha256 (printf "%s\n%v\n%t\n%t" $hash $tempo $metronome $loop) -}}
+      {{- $audioPath := printf "music/%s.flac" $audioHash -}}
+      {{- if fileExists (printf "assets/%s" $audioPath) }}
+      {{- with resources.Get $audioPath | fingerprint }}
+      {{- if $loop }}
+      <div class="lilypond-audio-label">
+        <small>↻ Lecture en boucle</small>
+      </div>
+      {{- end }}
+          <audio class="lilypond-audio" controls preload="none"{{ if $loop }} loop{{ end }}>
+            <source src="{{ .RelPermalink }}" type="audio/flac">
+            Votre navigateur ne prend pas en charge la lecture audio.
+          </audio>
+        {{- end }}
+      {{- else if hugo.IsServer }}
+        {{- warnf "LilyPond: audio introuvable à %v" $.Position }}
+        <p class="lilypond-error">Audio non compilé.</p>
+      {{- else }}
+        {{- errorf "LilyPond: audio introuvable à %v" $.Position }}
+      {{- end }}
+    {{- end }}
 
     {{- if $source }}
       <details>

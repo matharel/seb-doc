@@ -41,11 +41,26 @@ figure.lilypond > figcaption {
     box-shadow: none;
 }
 
-.lilypond-block > details {
-    margin-top: 0.5rem;
-}
-
-.lilypond-block > details > summary {
+.lilypond-block > details, body.music-exercices details {
+  margin-top: 0.5rem;
+  > summary {
     font-size: 0.85em;
     cursor: pointer;
+  }
+  interpolate-size: allow-keywords;
+
+  &::details-content {
+    height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition:
+      height 400ms ease,
+      opacity 400ms ease,
+      content-visibility 400ms allow-discrete;
+  }
+
+  &[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
 }

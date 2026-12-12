@@ -59,13 +59,17 @@ def attributes(raw):
     attrs = {}
     for item in lexer:
         key, sep, value = item.partition("=")
-        if not sep or key not in {"caption", "source", "zoom", "mode"} or key in attrs:
+        if not sep or key not in {"caption", "source", "zoom", "mode", "audio", "loop", "metronome", "tempo"} or key in attrs:
             raise ValueError(f"attribut invalide : {item}")
         attrs[key] = value
     if attrs.get("mode", "snippet") not in {"snippet", "rhythm", "full"}:
         raise ValueError("mode attendu : snippet, rhythm ou full")
-    if attrs.get("source", "false") not in {"true", "false"}:
-        raise ValueError("source attendu : true ou false")
+    for flag in ("source", "audio", "loop", "metronome"):
+        if attrs.get(flag, "false") not in {"true", "false"}:
+            raise ValueError(f"{flag} attendu : true ou false")
+    if "tempo" in attrs:
+        if not re.fullmatch(r"[1-9][0-9]*", attrs["tempo"]) or not 20 <= int(attrs["tempo"]) <= 400:
+            raise ValueError("tempo attendu : entier de 20 à 400")
     if "zoom" in attrs:
         zoom = attrs["zoom"]
         if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", zoom) or not 0 < float(zoom) <= 10:
@@ -73,7 +77,7 @@ def attributes(raw):
     return attrs
 
 
-def compile_svg(code, mode, target):
+def score_source(code, mode):
     music = code
 
     if mode == "snippet":
@@ -82,6 +86,14 @@ def compile_svg(code, mode, target):
     elif mode == "rhythm":
         music = '\\score {\n  \\new RhythmicStaff {\n' + code + '\n  }\n  \\layout {}\n}\n'
 
+    return music
+
+
+def compile_svg(code, mode, target, loop=False):
+    if loop and mode != "full":
+        code = '\\bar ".|:"\n' + code + '\n\\bar ":|."'
+
+    music = score_source(code, mode)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         (tmp / "score.ly").write_text(
@@ -98,16 +110,18 @@ def compile_svg(code, mode, target):
 
 
 def clean_unused(seen):
-    # Only remove files recorded in our cache, never unrelated SVG files.
+    # Only remove files recorded in our cache, never unrelated assets.
     removed = 0
     for stamp in CACHE.iterdir() if CACHE.is_dir() else ():
-        if not stamp.is_file() or not re.fullmatch(r"[0-9a-f]{64}", stamp.name):
+        if not stamp.is_file() or not re.fullmatch(r"[0-9a-f]{64}(?:\.audio)?", stamp.name):
             continue
         if stamp.name not in seen:
-            (OUTPUT / f"{stamp.name}.svg").unlink(missing_ok=True)
+            name = stamp.name.removesuffix(".audio")
+            extension = "flac" if stamp.name.endswith(".audio") else "svg"
+            (OUTPUT / f"{name}.{extension}").unlink(missing_ok=True)
             stamp.unlink()
             removed += 1
-    print(f"LilyPond : {removed} partition(s) obsolète(s) supprimée(s)")
+    print(f"LilyPond : {removed} ressource(s) obsolète(s) supprimée(s)")
 
 def notify_hugo():
     REVISION.parent.mkdir(parents=True, exist_ok=True)
@@ -125,7 +139,7 @@ def build(force=False, clean=False):
                 attrs = attributes(raw)
             except ValueError as error:
                 raise SystemExit(f"{location}: {error}") from None
-            jobs.append((location, attrs.get("mode", "snippet"), code))
+            jobs.append((location, attrs, code))
     if not jobs:
         print("LilyPond : aucun bloc")
         if clean:
@@ -135,36 +149,62 @@ def build(force=False, clean=False):
     config = SNIPPET.read_bytes()
     includes = [
         str(path.relative_to(SCRIPT_DIR)).encode("utf-8") + b"\0" + path.read_bytes()
-        for path in sorted(SCRIPT_DIR.rglob("*.ily")) if path != SNIPPET
+        for path in sorted(SCRIPT_DIR.rglob("*.ily")) if path not in {SNIPPET, SCRIPT_DIR / "audio.ily"}
     ]
     version = subprocess.check_output(["lilypond", "--version"])
     environment = digest(b"\0".join([
         Path(__file__).read_bytes(), config, version, *includes,
     ]))
+    if any(attrs.get("audio") == "true" for _, attrs, _ in jobs):
+        try:
+            import music_audio
+        except ImportError as error:
+            raise SystemExit(f"Audio LilyPond : installer python-mido ({error})") from None
+        font = music_audio.soundfont()
+        audio_environment = digest(environment.encode() + b"\0" + music_audio.environment(font))
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
     seen = set()
     compiled = reused = 0
 
-    for location, mode, code in jobs:
-        key = digest(f"{mode}\n{code}".encode("utf-8"))
-        if key in seen:
-            continue
-        seen.add(key)
-        target = OUTPUT / f"{key}.svg"
-        stamp = CACHE / key
-        cacheable = r"\include" not in code and b"\\include" not in config
+    def render(location, key, extension, env, cacheable, compiler):
+        nonlocal compiled, reused
+        stamp_name = key + (".audio" if extension == "flac" else "")
+        if stamp_name in seen:
+            return
+        seen.add(stamp_name)
+        target = OUTPUT / f"{key}.{extension}"
+        stamp = CACHE / stamp_name
         if (not force and cacheable and target.is_file()
-                and stamp.is_file() and stamp.read_text() == environment):
+                and stamp.is_file() and stamp.read_text() == env):
             reused += 1
-            continue
-        print(f"Compilation : {location} [{mode}]", flush=True)
+            return
+        print(f"Compilation : {location} [{extension}]", flush=True)
         try:
-            compile_svg(code, mode, target)
-        except (OSError, subprocess.CalledProcessError) as error:
-            raise SystemExit(f"{location}: échec LilyPond ({error})") from None
-        stamp.write_text(environment)
+            compiler(target)
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            raise SystemExit(f"{location}: échec {extension} ({error})") from None
+        stamp.write_text(env)
         compiled += 1
+
+    for location, attrs, code in jobs:
+        mode = attrs.get("mode", "snippet")
+        key = digest(f"{mode}\n{code}".encode("utf-8"))
+        cacheable = r"\include" not in code and b"\\include" not in config
+
+        loop = attrs.get("loop") == "true" and mode != "full"
+        svg_key = digest(f"{key}\nloop".encode()) if loop else key
+
+        render(location, svg_key, "svg", environment, cacheable,
+               lambda target: compile_svg(code, mode, target, loop))
+
+        if attrs.get("audio") == "true":
+            audio_key = digest((f"{key}\n{attrs.get('tempo', '80')}\n"
+                                f"{attrs.get('metronome', 'false')}\n{attrs.get('loop', 'false')}").encode())
+            render(location, audio_key, "flac", audio_environment, cacheable,
+                   lambda target: music_audio.compile_audio(
+                       score_source(code, mode), mode, attrs, target, font, SCRIPT_DIR))
 
     if compiled or not REVISION.exists():
         notify_hugo()
@@ -177,7 +217,8 @@ def build(force=False, clean=False):
 def snapshot():
     # Watch inputs only, not generated SVGs or the cache.
     state = {}
-    for path in (*CONTENT.rglob("*.md"), *SCRIPT_DIR.rglob("*.ily")):
+    for path in (*CONTENT.rglob("*.md"), *SCRIPT_DIR.rglob("*.ily"),
+                 Path(__file__), SCRIPT_DIR / "music_audio.py"):
         try:
             stat = path.stat()
         except FileNotFoundError:
@@ -223,7 +264,7 @@ def serve(hugo_args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--force", action="store_true", help="Recompiler toutes les partitions")
-    parser.add_argument("--clean", action="store_true", help="Compiler puis supprimer les SVG obsolètes")
+    parser.add_argument("--clean", action="store_true", help="Compiler puis supprimer les SVG et audios obsolètes")
     parser.add_argument("--serve", nargs=argparse.REMAINDER, help="Lancer Hugo et surveiller les sources")
     args = parser.parse_args()
     if not CONTENT.is_dir():

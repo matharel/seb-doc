@@ -5,8 +5,9 @@ import initScrollSpy from './utils/scroll-spy.js';
 // features
 // import "./features/anki/index.js";
 import tuneStructure from "./features/tune-structure/index.js";
-import initChecklist from "./features/checklist";
+import initChecklist from "./features/checklist/index.js";
 import initKeybindings from "./features/keybindings/index.js";
+import initLilypond from './features/lilypond/index.js';
 
 // utils
 initScrollSpy();
@@ -16,3 +17,4 @@ initHiddenEmailPhone();
 tuneStructure();
 initChecklist();
 initKeybindings();
+initLilypond();
