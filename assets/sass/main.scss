@@ -39,6 +39,7 @@
 @use "components/sh-checklist"       as sh_checklist;
 @use "components/form"               as form;
 @use "components/lilypond"           as lilypond;
+@use "components/midi_player"        as midi_player;
 
 // 6. Page-specific styles
 @use "pages/home"                  as home;

@@ -71,3 +71,11 @@
   {{ $anki := resources.Get "js/features/anki/index.js" | js.Build | resources.Minify }}
   <script type="module" src="{{ $anki.RelPermalink }}"></script>
 {{ end }}
+
+{{ if .Page.Params.midi }}
+  {{ if templates.Exists "_partials/midi-player/assets.html" }}
+    {{ partial "midi-player/assets.html" . }}
+  {{ else }}
+    {{ errorf "midi=true : composant midi-player absent" }}
+  {{ end }}
+{{ end }}

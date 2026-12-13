@@ -1,0 +1,42 @@
+{{- $src := .Get "src" -}}
+{{- if not $src -}}
+  {{- errorf "midi-player: src manquant à %v" .Position -}}
+{{- end -}}
+{{- $tempo := .Get "tempo" | default 80 -}}
+{{- if or (lt (float $tempo) 20) (gt (float $tempo) 300) -}}
+  {{- errorf "midi-player: tempo attendu entre 20 et 300 à %v" .Position -}}
+{{- end -}}
+<div class="midi-player" data-midi-player
+     data-src="{{ $src | relURL }}"
+     data-tempo="{{ $tempo }}"
+     data-worklet="{{ "midi-player/spessasynth_processor.min.js" | relURL }}"
+     data-soundfont="{{ "midi-player/soundfont.sf3" | relURL }}">
+  <div class="midi-player-row">
+    <button type="button" data-play>Lecture</button>
+    <label><input type="checkbox" data-loop checked> Boucle</label>
+  </div>
+  <div class="midi-player-row">
+    <button type="button" data-slower aria-label="Ralentir de 5 BPM">−5</button>
+    <output data-bpm>{{ $tempo }} BPM</output>
+    <button type="button" data-faster aria-label="Accélérer de 5 BPM">+5</button>
+    <button type="button" data-reset>Réinitialiser</button>
+    <label>Transposition
+      <select data-transpose>
+        {{- range seq 0 11 }}
+        <option value="{{ . }}">{{ if eq . 0 }}0{{ else }}+{{ . }}{{ end }} demi-ton{{ if gt . 1 }}s{{ end }}</option>
+        {{- end }}
+      </select>
+    </label>
+  </div>
+  <div class="midi-player-mixer">
+    {{- range slice (dict "name" "Mélodie" "channel" 0 "volume" 100) (dict "name" "Rythme" "channel" 9 "volume" 0) (dict "name" "Accents" "channel" 10 "volume" 0) (dict "name" "Métronome" "channel" 11 "volume" 70) }}
+    <label class="midi-player-mix">
+      <span>{{ .name }}</span>
+      <input type="range" min="0" max="100" value="{{ .volume }}" data-channel="{{ .channel }}">
+      <output>{{ .volume }} %</output>
+    </label>
+    {{- end }}
+  </div>
+  <small>Raccourcis : − / + (5 BPM), = (tempo initial).</small>
+  <p data-status role="status">Prêt.</p>
+</div>
