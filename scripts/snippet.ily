@@ -46,3 +46,12 @@
     % \override ChordName.font-size = #0
   }
 }
+% --- Custom fingering functions ---
+
+cf = #(define-event-function (n) (integer?)
+  (make-music 'FingeringEvent 'text
+    (markup #:circle (number->string n))))
+
+uf = #(define-event-function (n) (integer?)
+  (make-music 'FingeringEvent 'text
+    (markup #:underline (number->string n))))
